@@ -7,62 +7,8 @@
 </head>
 
 <title>Calculator</title>
-<style>
-	<!-- KANING MGA NAAY DASH MGA VARIABLE NI NGA TAWGON NATO PARA SA COLORS -->
-	:root {
-		--paper: #f3efe6;
-		--ink: #1d1b18;
-		--muted: #8a8378;
-		--key: #fbf9f4;
-		--key-edge: #e2dccf;
-		--accent: #d2481e;
-		--accent-ink: #ffffff;
-		color-scheme: light;
-	}
-	
-	@media (prefers-color-scheme: dark) {
-		:root:not([data-theme="light"]) {
-		  --paper: #1b1a17;
-		  --ink: #f1ece2;
-		  --muted: #8c857a;
-		  --key: #25231f;
-		  --key-edge: #34312b;
-		  --accent: #ff6a3d;
-		  --accent-ink: #1b1a17;
-		  color-scheme: dark;
-		}
-	}
-	
-	:root[data-theme="dark"] {
-		--paper: #1b1a17;
-		--ink: #f1ece2;
-		--muted: #8c857a;
-		--key: #25231f;
-		--key-edge: #34312b;
-		--accent: #ff6a3d;
-		--accent-ink: #1b1a17;
-		color-scheme: dark;
-	}
-  
-	* { box-sizing: border-box; }
-	html, body { height: 100%; }
-	
-	<!-- DESIGN NATO PARA SA BODY -->
-	body {
-		margin: 0;
-		background: var(--paper);
-		color: var(--ink);
-		font-family: system-ui, -apple-system, "Segoe UI", Roboto, sans-serif;
-		display: grid;
-		place-items: center;
-		padding: env(safe-area-inset-top, 0px) 16px env(safe-area-inset-bottom, 0px);
-	}
-	
-	.calc {
-		width: 100%;
-		max-width: 340px;
-	}
-</style>
+<link rel="stylesheet" href="calc_styles.css">
+
 
 <body>
 	<main class="calc">
@@ -97,5 +43,167 @@
 			<button class="eq" data-k="=">=</button>
 		</div>
 	</main>
+	
+	<!-- MGA FUNCTIONS NI DIRI MADI, OR MAO NI GE TAWAG UG JAVASCRIPT -->
+	<!-- PARA SA BEHAVIOR SA ATONG MGA UI UG UX -->
+	<script>
+		const valueEl = document.getElementById('value');
+		const exprEl = document.getElementById('expr');
+		const SYMBOLS = { '+': '+', '-': '−', '*': '×', '/': '÷' };
+		
+		let current = '0'; // MAO NI ANG VALUE NGA NAA SA ATONG TEXTBOX
+		let previous = null;
+		let op = null; // MAO POD NI ATONG OPERATOR
+		let fresh = true; // MO TRUE NI SYA KUNG ANG FIRST NUMBER MA ILISAN
+		
+		function render() {
+			valueEl.textContent = current;
+			valueEl.style.fontSize =
+			  current.length > 14 ? '26px' : current.length > 10 ? '36px' : '56px';
+			exprEl.textContent =
+			  previous !== null ? `${previous} ${SYMBOLS[op]}` : '';
+		}
+		
+		function digitCount(s) {
+			return s.replace(/\D/g, '').length;
+		}
+		
+		function inputDigit(d) {
+			if (current === 'Error') fresh = true;
+			if (fresh) {
+				current = d === '.' ? '0.' : d;
+				fresh = false;
+			} else if (d === '.') {
+				if (!current.includes('.')) current += '.';
+			} else if (current === '0') {
+				current = d;
+			} else if (digitCount(current) < 12) {
+				current += d;
+			}
+			render();
+		}
+		
+		function format(n) {
+			return String(Number(n.toPrecision(12)));
+		}
+		
+		function showError() {
+			current = 'Error';
+			previous = null;
+			op = null;
+			fresh = true;
+			render();
+			return false;
+		}
+		
+		// Works out previous <op> current. Returns false if the result is an error.
+		function evaluate() {
+			if (op === null) return true;
+			const a = previous;
+			const b = parseFloat(current);
+			if (op === '/' && b === 0) return showError();
+
+			let result;
+			if (op === '+') result = a + b;
+			else if (op === '-') result = a - b;
+			else if (op === '*') result = a * b;
+			else result = a / b;
+
+			if (!isFinite(result)) return showError();
+
+			current = format(result);
+			previous = null;
+			op = null;
+			fresh = true;
+			return true;
+		}
+
+		function setOp(next) {
+			if (current === 'Error') return render();
+			if (op !== null && fresh) {
+			  // Pressing another operator straight away just swaps it
+			  op = next;
+			  return render();
+			}
+			if (op !== null && !fresh) {
+			  if (!evaluate()) return;
+			}
+			previous = parseFloat(current);
+			op = next;
+			fresh = true;
+			render();
+		}
+
+		function equals() {
+			if (op === null) return;
+			evaluate();
+			render();
+		}
+
+		function clearAll() {
+			current = '0';
+			previous = null;
+			op = null;
+			fresh = true;
+			render();
+		}
+
+		function negate() {
+			if (current === 'Error' || current === '0') return;
+			current = current.startsWith('-') ? current.slice(1) : '-' + current;
+			render();
+		}
+
+		function percent() {
+			if (current === 'Error') return;
+			current = format(parseFloat(current) / 100);
+			fresh = false;
+			render();
+		}
+
+		function backspace() {
+			if (fresh || current === 'Error') return;
+			current = current.slice(0, -1);
+			if (current === '' || current === '-') current = '0';
+			render();
+		}
+
+		function press(k) {
+			if (/^\d$/.test(k) || k === '.') return inputDigit(k);
+			if (['+', '-', '*', '/'].includes(k)) return setOp(k);
+			if (k === '=') return equals();
+			if (k === 'C') return clearAll();
+			if (k === 'neg') return negate();
+			if (k === 'pct') return percent();
+			if (k === 'back') return backspace();
+		}
+
+		// Mouse and touch
+		document.getElementById('pad').addEventListener('click', (e) => {
+			const btn = e.target.closest('button');
+			if (btn) press(btn.dataset.k);
+		});
+
+		// Physical keyboard
+		document.addEventListener('keydown', (e) => {
+		const key =
+			e.key === 'Enter' ? '=' :
+			e.key === 'Escape' ? 'C' :
+			e.key === 'Backspace' ? 'back' :
+			e.key === ',' ? '.' :
+			e.key === '%' ? 'pct' :
+			e.key;
+
+		const handled = /^\d$/.test(key) ||
+			['.', '+', '-', '*', '/', '=', 'C', 'back', 'pct'].includes(key);
+
+		if (handled) {
+			e.preventDefault();
+			press(key);
+		}
+		});
+
+		render();
+	</script>
 </body>
 </html>
